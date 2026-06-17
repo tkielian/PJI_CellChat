@@ -1,0 +1,174 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2870
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 ### BLOOD\
+\
+#Required Libraries\
+library(CellChat)\
+library(patchwork)\
+options(stringsAsFactors = FALSE)\
+\
+master_tissue_data <- read.table("/Users/zvr/Downloads/PJI Blood v2.txt", header = TRUE, sep = "\\t", check.names = FALSE)\
+\
+annotation_cols <- c("Cell name", "Sample name", "Tissue", "Fine Labels", \
+                     "Main Labels", "Expressed genes", "Ribosomal reads percent", \
+                     "Total count", "Total reads")\
+\
+gene_cols <- setdiff(colnames(master_tissue_data), annotation_cols)\
+\
+message("Number of Metadata columns: ", length(annotation_cols))\
+message("Number of Gene columns detected: ", length(gene_cols))\
+rownames(master_tissue_data) <- paste0(master_tissue_data$`Sample name`, "_", master_tissue_data$`Cell name`)\
+data.input_tissue <- t(master_tissue_data[, gene_cols])\
+meta_tissue <- master_tissue_data[, annotation_cols]\
+colnames(meta_tissue)[colnames(meta_tissue) == "Main Labels"] <- "labels"\
+meta_tissue$labels <- as.character(meta_tissue$labels)\
+meta_tissue$labels[is.na(meta_tissue$labels)] <- "Other"\
+\
+label_map <- c(\
+  "Monocyte"     = "Monocytes",\
+  "Neutrophils"  = "Neutrophils",\
+  "NK_cell"      = "NK Cells",\
+  "Other"        = "Unclassified",\
+  "T_cells"      = "T Cells"\
+)\
+meta_tissue$labels <- ifelse(meta_tissue$labels %in% names(label_map), \
+                             label_map[meta_tissue$labels], \
+                             meta_tissue$labels)\
+meta_tissue$labels <- factor(meta_tissue$labels)\
+\
+unique(meta_tissue$labels) \
+data.input_tissue <- as.matrix(data.input_tissue)\
+\
+meta_tissue$labels <- as.factor(meta_tissue$labels)\
+meta_tissue$labels <- droplevels(meta_tissue$labels, exclude = setdiff(levels(meta_tissue$labels), unique(meta_tissue$labels)))\
+\
+library(Matrix)\
+data.input <- as(data.input_tissue, "dgCMatrix")\
+\
+cellchat <- createCellChat(object = data.input, meta = meta_tissue, group.by = "labels")\
+\
+CellChatDB <- CellChatDB.human\
+\
+dplyr::glimpse(CellChatDB$interaction)\
+\
+CellChatDB.use <- subsetDB(CellChatDB)\
+\
+cellchat@DB <- CellChatDB.use\
+\
+cellchat <- subsetData(cellchat) \
+future::plan("multisession", workers = 2) \
+cellchat <- identifyOverExpressedGenes(cellchat)\
+cellchat <- identifyOverExpressedInteractions(cellchat)\
+#cellchat <- smoothData(cellchat, adj = PPI.human)\
+\
+options(future.globals.maxSize = 1500 * 1024^2) \
+\
+cellchat <- computeCommunProb(cellchat, type = "triMean", raw.use = TRUE)\
+cellchat <- filterCommunication(cellchat, min.cells = 50)\
+cellchat <- computeCommunProbPathway(cellchat)\
+cellchat <- aggregateNet(cellchat)\
+cellchat <- netAnalysis_computeCentrality(cellchat, slot.name = "netP")\
+\
+saveRDS(cellchat, file = "PJI Blood CellChat v2.rds")\
+cellchat.blood <- readRDS("PJI Blood CellChat v2.rds")\
+\
+\
+### TISSUE\
+library(CellChat)\
+library(patchwork)\
+options(stringsAsFactors = FALSE)\
+\
+master_tissue_data <- read.table("/Users/zvr/Downloads/PJI Tissue v2.txt", header = TRUE, sep = "\\t", check.names = FALSE)\
+\
+annotation_cols <- c("Cell name", "Sample name", "Tissue", "Fine Labels", \
+                     "Main Labels", "Expressed genes", "Ribosomal reads percent", \
+                     "Total count", "Total reads")\
+\
+gene_cols <- setdiff(colnames(master_tissue_data), annotation_cols)\
+\
+message("Number of Metadata columns: ", length(annotation_cols))\
+message("Number of Gene columns detected: ", length(gene_cols))\
+\
+rownames(master_tissue_data) <- paste0(master_tissue_data$`Sample name`, "_", master_tissue_data$`Cell name`)\
+\
+data.input_tissue <- t(master_tissue_data[, gene_cols])\
+meta_tissue <- master_tissue_data[, annotation_cols]\
+colnames(meta_tissue)[colnames(meta_tissue) == "Main Labels"] <- "labels"\
+meta_tissue$labels <- as.character(meta_tissue$labels)\
+meta_tissue$labels[is.na(meta_tissue$labels)] <- "Other"\
+\
+label_map <- c(\
+  "Monocyte"     = "Monocytes",\
+  "Neutrophils"  = "Neutrophils",\
+  "NK_cell"      = "NK Cells",\
+  "Other"        = "Unclassified",\
+  "T_cells"      = "T Cells"\
+)\
+\
+meta_tissue$labels <- ifelse(meta_tissue$labels %in% names(label_map), \
+                             label_map[meta_tissue$labels], \
+                             meta_tissue$labels)\
+meta_tissue$labels <- factor(meta_tissue$labels)\
+\
+\
+unique(meta_tissue$labels) \
+data.input_tissue <- as.matrix(data.input_tissue)\
+\
+meta_tissue$labels <- as.factor(meta_tissue$labels)\
+meta_tissue$labels <- droplevels(meta_tissue$labels, exclude = setdiff(levels(meta_tissue$labels), unique(meta_tissue$labels)))\
+\
+library(Matrix)\
+data.input <- as(data.input_tissue, "dgCMatrix")\
+\
+cellchat <- createCellChat(object = data.input, meta = meta_tissue, group.by = "labels")\
+\
+CellChatDB <- CellChatDB.human\
+\
+dplyr::glimpse(CellChatDB$interaction)\
+\
+CellChatDB.use <- subsetDB(CellChatDB)\
+\
+cellchat@DB <- CellChatDB.use\
+\
+\
+cellchat <- subsetData(cellchat) # This step is necessary even if using the whole database\
+future::plan("multisession", workers = 2) # do parallel\
+cellchat <- identifyOverExpressedGenes(cellchat)\
+cellchat <- identifyOverExpressedInteractions(cellchat)\
+\
+options(future.globals.maxSize = 1500 * 1024^2) \
+\
+cellchat <- computeCommunProb(cellchat, type = "triMean", raw.use = TRUE)\
+cellchat <- filterCommunication(cellchat, min.cells = 50)\
+cellchat <- computeCommunProbPathway(cellchat)\
+cellchat <- aggregateNet(cellchat)\
+cellchat <- netAnalysis_computeCentrality(cellchat, slot.name = "netP")\
+\
+saveRDS(cellchat, file = "PJI Tissue Cellchat v2.rds")\
+cellchat.tissue <- readRDS("PJI Tissue Cellchat v2.rds")\
+\
+# MERGED\
+\
+library(CellChat)\
+library(patchwork)\
+library(Matrix)\
+library(dplyr)\
+options(stringsAsFactors = FALSE)\
+cellchat.blood  <- netAnalysis_computeCentrality(cellchat.blood,  slot.name = "netP")\
+cellchat.tissue <- netAnalysis_computeCentrality(cellchat.tissue, slot.name = "netP")\
+\
+# Make Merged Master\
+all.levels <- union(levels(cellchat.blood@idents), levels(cellchat.tissue@idents))\
+cellchat.blood <- liftCellChat(cellchat.blood, group.new = all.levels)\
+cellchat.tissue <- liftCellChat(cellchat.tissue, group.new = all.levels)\
+object.list <- list(Blood = cellchat.blood, Tissue = cellchat.tissue)\
+cellchat.merged <- mergeCellChat(object.list, add.names = names(object.list))\
+\
+saveRDS(cellchat.merged, file = "PJI Merged CellChat v2.rds")\
+\
+}
